@@ -139,10 +139,18 @@ public sealed class MainForm : Form
             ForeColor = SystemColors.GrayText
         };
 
+        var diagnosticHint = new Label
+        {
+            Text = "Un bouton ne réagit pas ? Le Diagnostic montre ce que Windows reçoit vraiment.",
+            Location = new Point(16, 376),
+            Size = new Size(588, 18),
+            ForeColor = SystemColors.GrayText
+        };
+
         var openFolder = new LinkLabel
         {
             Text = "Ouvrir le dossier du profil",
-            Location = new Point(16, 376),
+            Location = new Point(16, 412),
             AutoSize = true
         };
         openFolder.LinkClicked += (_, _) => OpenProfileFolder();
@@ -163,7 +171,19 @@ public sealed class MainForm : Form
         };
         hide.Click += (_, _) => HideToTray();
 
-        Controls.AddRange(new Control[] { _masterToggle, _status, table, _trayOnClose, help, openFolder, hide, quit });
+        var diagnostic = new Button
+        {
+            Text = "Diagnostic…",
+            Location = new Point(146, 404),
+            Size = new Size(100, 32)
+        };
+        diagnostic.Click += (_, _) => ShowDiagnostic();
+
+        Controls.AddRange(new Control[]
+        {
+            _masterToggle, _status, table, _trayOnClose, help, diagnosticHint, openFolder,
+            diagnostic, hide, quit
+        });
 
         _tray = new NotifyIcon
         {
@@ -363,6 +383,24 @@ public sealed class MainForm : Form
     {
         if (!_tray.Visible) return;
         _tray.ShowBalloonTip(3000, "Mouse Remapper", text, ToolTipIcon.Info);
+    }
+
+    /// <summary>
+    /// Ouvre le panneau Diagnostic. Le mode capture est activé pendant ce temps : le panneau
+    /// sert justement à observer les boutons bruts, il ne faut surtout pas les remapper.
+    /// </summary>
+    private void ShowDiagnostic()
+    {
+        _engine.CaptureMode = true;
+        try
+        {
+            using var panel = new DiagnosticForm(_engine);
+            panel.ShowDialog(this);
+        }
+        finally
+        {
+            _engine.CaptureMode = false;
+        }
     }
 
     private void Assign(MouseButtonId button)

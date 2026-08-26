@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using MouseRemapper.Native;
@@ -49,6 +50,32 @@ public sealed class RemapEngine : IDisposable
 
     /// <summary>Nombre de réinstallations depuis le démarrage — affiché en diagnostic.</summary>
     public int RevivalCount { get; private set; }
+
+    /// <summary>
+    /// Le panneau Diagnostic est-il ouvert ? Tant qu'il ne l'est pas, l'observation ne coûte
+    /// rien du tout : un test de booléen dans le callback, et c'est tout.
+    /// </summary>
+    public bool Observing { get; set; }
+
+    private readonly ConcurrentQueue<InputTrace> _traces = new();
+    private int _traceCount;
+
+    /// <summary>Dépose une ligne pour le panneau Diagnostic. Ne bloque jamais, ne grossit pas sans fin.</summary>
+    internal void Record(InputTrace trace)
+    {
+        // Si personne ne vide la file (panneau figé, fermé brutalement…), on cesse d'empiler.
+        if (Volatile.Read(ref _traceCount) > 2000) return;
+        Interlocked.Increment(ref _traceCount);
+        _traces.Enqueue(trace);
+    }
+
+    /// <summary>Retire la plus ancienne ligne observée, s'il y en a une.</summary>
+    public bool TryReadTrace(out InputTrace trace)
+    {
+        if (!_traces.TryDequeue(out trace)) return false;
+        Interlocked.Decrement(ref _traceCount);
+        return true;
+    }
 
     /// <summary>
     /// Sonde « ce point est-il sur une de nos fenêtres ? ». C'est un champ et non un appel
@@ -213,9 +240,27 @@ public sealed class RemapEngine : IDisposable
     {
         if (!TryDecode(message, in data, out var button, out var isDown)) return false;
 
+        var injected = data.dwExtraInfo == Win32.InjectionSignature
+                       || (data.flags & Win32.LLMHF_INJECTED) != 0;
+
+        var swallowed = Resolve(button, isDown, injected, data.pt);
+
+        // Le panneau Diagnostic veut voir *tout* ce qui arrive, y compris ce qu'on laisse
+        // passer et ce qu'on a nous-mêmes injecté : c'est précisément l'absence d'une ligne
+        // attendue qui renseigne l'utilisateur.
+        if (Observing)
+        {
+            Record(new InputTrace(TraceSource.Mouse,
+                $"{Names.ShortButton(button)} {(isDown ? "enfoncé" : "relâché")}", injected, swallowed));
+        }
+
+        return swallowed;
+    }
+
+    private bool Resolve(MouseButtonId button, bool isDown, bool injected, Win32.POINT pt)
+    {
         // Règle 1 : nos propres entrées ne repassent jamais dans le moulin.
-        if (data.dwExtraInfo == Win32.InjectionSignature) return false;
-        if ((data.flags & Win32.LLMHF_INJECTED) != 0) return false;
+        if (injected) return false;
 
         var slot = (int)button;
 
@@ -239,7 +284,7 @@ public sealed class RemapEngine : IDisposable
         // Règle 2 : on ne se tire pas une balle dans le pied en avalant les clics sur notre UI.
         // Volontairement placé après le test ci-dessus : c'est le seul appel un peu coûteux du
         // callback, inutile de le payer sur chaque clic d'un bouton non remappé.
-        if (OwnWindowProbe(data.pt)) return false;
+        if (OwnWindowProbe(pt)) return false;
 
         if (!isDown)
         {

@@ -59,6 +59,27 @@ internal static class Win32
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern IntPtr GetModuleHandle(string? lpModuleName);
 
+    // ---- Hook clavier (panneau Diagnostic uniquement) -----------------------
+    public const int WH_KEYBOARD_LL = 13;
+
+    public const int WM_KEYDOWN = 0x0100;
+    public const int WM_KEYUP = 0x0101;
+    public const int WM_SYSKEYDOWN = 0x0104;
+    public const int WM_SYSKEYUP = 0x0105;
+
+    /// <summary>Bit posé par Windows sur une frappe fabriquée par SendInput.</summary>
+    public const uint LLKHF_INJECTED = 0x00000010;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct KBDLLHOOKSTRUCT
+    {
+        public uint vkCode;
+        public uint scanCode;
+        public uint flags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
     // ---- Injection d'entrées ------------------------------------------------
     public const int INPUT_MOUSE = 0;
     public const int INPUT_KEYBOARD = 1;

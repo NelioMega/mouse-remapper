@@ -36,6 +36,21 @@ soit pas lui-même remappé.
 Un bouton ne peut pas s'envoyer lui-même : le déclencheur est retiré de la liste, et un
 profil qui contiendrait une telle assignation est remis en passthrough au chargement.
 
+### Un bouton ne réagit pas ? Le panneau Diagnostic
+
+**Diagnostic…** ouvre un moniteur qui affiche en direct chaque événement d'entrée qui parvient
+à Windows. Appuie sur tes boutons un par un : ce qui arrive s'affiche, et **ce qui n'arrive
+pas ne s'affiche pas** — c'est précisément l'information utile.
+
+Si un bouton ne produit aucune ligne alors que tu appuies dessus, il n'atteint jamais Windows.
+Le pilote de la souris l'a intercepté avant, et **aucun logiciel de remappage ne peut le
+récupérer** : il faut le remettre sur « bouton souris » dans le logiciel du fabricant (Razer
+Synapse, Logitech G HUB, SteelSeries GG…).
+
+Une case optionnelle permet de surveiller aussi le clavier, pour le cas fréquent où le pilote
+convertit un bouton pouce en frappe clavier. Le clavier n'est écouté que pendant que cette
+fenêtre est ouverte et cette case cochée, et rien n'est écrit sur disque.
+
 ### Raccourcis globaux
 
 | Raccourci | Effet |
@@ -107,8 +122,11 @@ src/
   Core/RemapEngine.cs     le hook, la décision d'avaler, le chien de garde
   Core/InputSender.cs     construction des structures INPUT (sans effet de bord)
   Core/InputInjector.cs   la file et le thread qui appellent SendInput
+  Core/InputTrace.cs      une ligne du panneau Diagnostic
+  Core/KeyboardWatcher.cs hook clavier, ouvert uniquement pendant le Diagnostic
   UI/MainForm.cs          la fenêtre principale + icône de notification
   UI/CaptureDialog.cs     la boîte "appuie sur une touche"
+  UI/DiagnosticForm.cs    le moniteur d'entrées en direct
 
 tests/MouseRemapper.Tests/
   RemapEngineTests.cs     la logique de décision, sans installer de vrai hook
@@ -134,6 +152,13 @@ sans bombarder la machine de clics.
   comme suspect. C'est un outil d'accessibilité et de confort, pas un outil de triche
   (aucune automatisation, aucune macro, un appui = un appui) — mais vérifie le règlement du
   jeu avant de l'utiliser en ligne.
+- **Boutons confisqués par le pilote de la souris.** C'est la limite la plus fréquente, et
+  elle n'a rien à voir avec ce programme. Sur beaucoup de souris gaming, le logiciel du
+  fabricant peut réassigner les boutons pouce en macro ou en frappe clavier : le bouton
+  n'émet alors plus aucun événement souris, et rien ne peut l'intercepter — pas plus ce
+  programme qu'un autre. Le panneau **Diagnostic** le montre en une seconde : si le bouton
+  n'y produit aucune ligne, va le remettre sur « bouton souris » dans le logiciel du
+  fabricant.
 - **Boutons au-delà de M5.** Windows ne connaît que cinq boutons de souris standard. Les
   boutons supplémentaires des souris gaming passent par le pilote du constructeur et ne sont
   pas visibles ici.

@@ -247,6 +247,79 @@ public sealed class RemapEngineTests : IDisposable
         Assert.All(batches[1], i => Assert.NotEqual(0u, i.U.ki.dwFlags & Win32.KEYEVENTF_KEYUP));
     }
 
+    // ---- Panneau Diagnostic -------------------------------------------------
+
+    [Fact]
+    public void Sans_observateur_rien_n_est_journalise()
+    {
+        UseProfile(ToMiddle(MouseButtonId.X1));
+
+        _engine.Decide(Win32.WM_XBUTTONDOWN, Event(Win32.XBUTTON1));
+
+        Assert.False(_engine.TryReadTrace(out _));
+    }
+
+    [Fact]
+    public void Le_diagnostic_voit_aussi_les_boutons_non_remappes()
+    {
+        // C'est tout l'intérêt : l'utilisateur doit voir arriver un bouton même quand il ne
+        // fait rien. C'est l'ABSENCE de ligne qui lui apprend que le bouton n'atteint pas Windows.
+        UseProfile();
+        _engine.Observing = true;
+
+        Assert.False(_engine.Decide(Win32.WM_LBUTTONDOWN, Event()));
+
+        Assert.True(_engine.TryReadTrace(out var trace));
+        Assert.Equal(TraceSource.Mouse, trace.Source);
+        Assert.Contains("M1", trace.Label);
+        Assert.False(trace.Injected);
+        Assert.False(trace.Swallowed);
+    }
+
+    [Fact]
+    public void Le_diagnostic_signale_ce_qui_a_ete_bloque_et_remplace()
+    {
+        UseProfile(ToMiddle(MouseButtonId.X1));
+        _engine.Observing = true;
+
+        Assert.True(_engine.Decide(Win32.WM_XBUTTONDOWN, Event(Win32.XBUTTON1)));
+
+        Assert.True(_engine.TryReadTrace(out var trace));
+        Assert.Contains("M4", trace.Label);
+        Assert.True(trace.Swallowed);
+    }
+
+    [Fact]
+    public void Le_diagnostic_distingue_l_injecte_du_physique()
+    {
+        UseProfile();
+        _engine.Observing = true;
+
+        _engine.Decide(Win32.WM_MBUTTONDOWN, Event(injected: true));
+
+        Assert.True(_engine.TryReadTrace(out var trace));
+        Assert.True(trace.Injected);
+        Assert.Contains("injecté", trace.Describe());
+    }
+
+    [Fact]
+    public void La_file_du_diagnostic_ne_grossit_pas_sans_fin()
+    {
+        // Un panneau figé ou mal fermé ne doit pas faire enfler la mémoire indéfiniment.
+        UseProfile();
+        _engine.Observing = true;
+
+        for (var i = 0; i < 5000; i++)
+        {
+            _engine.Decide(Win32.WM_LBUTTONDOWN, Event());
+        }
+
+        var lues = 0;
+        while (_engine.TryReadTrace(out _)) lues++;
+
+        Assert.InRange(lues, 1, 2100);
+    }
+
     [Fact]
     public void Les_touches_partent_en_scancode_et_pas_en_virtual_key()
     {
