@@ -1,9 +1,13 @@
+﻿using System.Runtime.InteropServices;
 using MouseRemapper.Native;
 
 namespace MouseRemapper.Core;
 
 /// <summary>
-/// Fabrique les entrées de remplacement via SendInput.
+/// Fabrique les structures INPUT de remplacement. Ces méthodes sont <b>pures</b> : elles ne
+/// parlent pas à Windows, elles se contentent de remplir des structs. C'est volontaire, car
+/// elles tournent sur le thread du hook bas niveau, où le moindre appel bloquant est fatal
+/// (voir <see cref="InputInjector"/>).
 ///
 /// Détail qui compte : on envoie les touches en <b>scancode</b> et pas en virtual-key.
 /// Beaucoup de jeux lisent le clavier via DirectInput / Raw Input et ignorent purement
@@ -21,28 +25,29 @@ internal static class InputSender
         (int)Keys.PrintScreen, (int)Keys.LWin, (int)Keys.RWin, (int)Keys.Apps
     };
 
-    public static void SendKey(int vk, bool down)
+    public static Win32.INPUT BuildKey(int vk, bool down)
     {
         var scan = (ushort)Win32.MapVirtualKey((uint)vk, Win32.MAPVK_VK_TO_VSC_EX);
 
         uint flags = Win32.KEYEVENTF_SCANCODE;
         if (!down) flags |= Win32.KEYEVENTF_KEYUP;
-        if (Extended.Contains(vk) || (scan & 0xE000) == 0xE000) flags |= Win32.KEYEVENTF_EXTENDEDKEY;
+
+        // MAPVK_VK_TO_VSC_EX renvoie 0xE0xx pour les touches étendues.
+        if (Extended.Contains(vk) || (scan >> 8) == 0xE0) flags |= Win32.KEYEVENTF_EXTENDEDKEY;
 
         // Si Windows ne connaît pas de scancode pour cette touche, on retombe sur le virtual-key.
-        if (scan == 0)
-        {
-            flags &= ~Win32.KEYEVENTF_SCANCODE;
-        }
+        if (scan == 0) flags &= ~Win32.KEYEVENTF_SCANCODE;
 
-        var input = new Win32.INPUT
+        var usesScancode = (flags & Win32.KEYEVENTF_SCANCODE) != 0;
+
+        return new Win32.INPUT
         {
             type = Win32.INPUT_KEYBOARD,
             U = new Win32.InputUnion
             {
                 ki = new Win32.KEYBDINPUT
                 {
-                    wVk = (flags & Win32.KEYEVENTF_SCANCODE) != 0 ? (ushort)0 : (ushort)vk,
+                    wVk = usesScancode ? (ushort)0 : (ushort)vk,
                     wScan = (ushort)(scan & 0xFF),
                     dwFlags = flags,
                     time = 0,
@@ -50,11 +55,9 @@ internal static class InputSender
                 }
             }
         };
-
-        Win32.SendInput(1, new[] { input }, System.Runtime.InteropServices.Marshal.SizeOf<Win32.INPUT>());
     }
 
-    public static void SendMouseButton(MouseButtonId button, bool down)
+    public static bool TryBuildMouseButton(MouseButtonId button, bool down, out Win32.INPUT input)
     {
         uint flags;
         uint data = 0;
@@ -79,10 +82,11 @@ internal static class InputSender
                 data = Win32.XBUTTON2;
                 break;
             default:
-                return;
+                input = default;
+                return false;
         }
 
-        var input = new Win32.INPUT
+        input = new Win32.INPUT
         {
             type = Win32.INPUT_MOUSE,
             U = new Win32.InputUnion
@@ -98,7 +102,6 @@ internal static class InputSender
                 }
             }
         };
-
-        Win32.SendInput(1, new[] { input }, System.Runtime.InteropServices.Marshal.SizeOf<Win32.INPUT>());
+        return true;
     }
 }

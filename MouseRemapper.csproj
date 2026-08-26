@@ -26,4 +26,13 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Le projet de tests vit sous tests/ : sans ça, le glob par défaut du SDK l'aspirerait ici. -->
+    <Compile Remove="tests/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MouseRemapper.Tests" />
+  </ItemGroup>
+
 </Project>

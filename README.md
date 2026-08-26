@@ -21,18 +21,46 @@ centaines d'euros par an). Clique sur **Informations complémentaires → Exécu
 
 | | |
 |---|---|
-| **Assigner…** | ouvre une boîte : appuie sur la touche voulue, ou clique dans la zone grise avec un bouton de souris |
+| **Assigner…** | ouvre une boîte : choisis un bouton de souris dans la liste, appuie sur une touche du clavier, ou clique dans la zone grise avec le bouton voulu |
 | **✕** | remet le bouton à son comportement d'origine |
 | **Bloquer le bouton** | le bouton ne fait plus rien du tout |
 | **Remap actif** | coupe / rallume tous les remaps d'un coup |
 
-**Raccourci de secours : `Ctrl + Alt + Shift + P`** coupe ou rallume le remap depuis
-n'importe quelle application. Utile si tu as remappé M1 et que tu ne peux plus rien cliquer.
+### Envoyer un clic molette depuis M4 ou M5
 
-Fermer la fenêtre réduit l'app dans la zone de notification (à côté de l'horloge) ; elle
-continue de tourner. Clic droit sur l'icône → **Quitter** pour l'arrêter vraiment.
+C'est le cas le plus demandé, et il a sa propre voie : **Assigner… → liste « Envoyer un
+bouton de souris » → M3 (clic molette) → Choisir → Valider**. La liste existe précisément
+parce que compter sur un vrai clic molette supposerait que la souris en ait un, et qu'il ne
+soit pas lui-même remappé.
 
-Le profil est sauvegardé automatiquement dans `%AppData%\MouseRemapper\profile.json`.
+Un bouton ne peut pas s'envoyer lui-même : le déclencheur est retiré de la liste, et un
+profil qui contiendrait une telle assignation est remis en passthrough au chargement.
+
+### Raccourcis globaux
+
+| Raccourci | Effet |
+|---|---|
+| `Ctrl + Alt + Shift + P` | coupe ou rallume le remap depuis n'importe quelle application |
+| `Ctrl + Alt + Shift + Q` | **quitte l'application**, même fenêtre cachée et icône disparue |
+
+Le premier sert si tu as remappé M1 et que tu ne peux plus rien cliquer. Le second est le
+filet de sécurité : quoi qu'il arrive à la fenêtre ou à l'icône, l'appli reste fermable.
+
+### Fermer l'application
+
+Par défaut, la croix réduit dans la zone de notification (à côté de l'horloge) et l'appli
+continue de tourner — c'est ce qu'on veut d'un remappeur. Trois façons d'en sortir :
+
+- le bouton **Quitter** de la fenêtre ;
+- clic droit sur l'icône de notification → **Quitter** ;
+- `Ctrl + Alt + Shift + Q` de n'importe où.
+
+Décoche **« Fermer la fenêtre réduit dans la zone de notification »** si tu préfères que la
+croix quitte directement. Un « Fin de tâche » du gestionnaire des tâches et un arrêt de
+Windows sont toujours honorés, quel que soit ce réglage.
+
+Le profil est sauvegardé automatiquement dans `%AppData%\MouseRemapper\profile.json`,
+par écriture atomique : une coupure au mauvais moment ne peut pas laisser un fichier tronqué.
 
 ---
 
@@ -44,29 +72,58 @@ le hook peut alors le laisser passer ou l'avaler en retournant `1`. Quand un bou
 remappé, on avale l'événement d'origine et on injecte l'entrée de remplacement avec
 `SendInput`.
 
-Trois détails font toute la différence entre « ça marche » et « ça marche vraiment » :
+Quelques détails font toute la différence entre « ça marche » et « ça marche vraiment » :
 
+- **Le callback du hook ne bloque jamais.** C'est le point le plus important de tout le
+  projet. Un hook `WH_MOUSE_LL` est appelé sur le thread qui l'a installé, et Windows lui
+  accorde un budget de quelques centaines de millisecondes (`LowLevelHooksTimeout`) avant de
+  le **désactiver silencieusement**. Appeler `SendInput` depuis le callback y rentre en plus
+  de façon réentrante. Le callback se contente donc de décider, puis dépose un lot d'`INPUT`
+  dans une file ; un thread dédié fait l'appel bloquant. Mesuré : ~0,1 ms par événement.
+- **Un chien de garde surveille le hook.** Si Windows le désactive quand même, rien ne le
+  signale : l'appli tourne, le statut reste au vert, et plus rien ne marche. Toutes les trois
+  secondes on compare « le curseur a bougé » et « on a reçu un événement ». Si le premier est
+  vrai et le second faux, le hook est mort et on le réinstalle.
 - **Les touches sont envoyées en scancode**, pas en virtual-key. Beaucoup de jeux lisent le
   clavier via DirectInput / Raw Input et ignorent purement et simplement les entrées
   virtual-key. Le scancode, lui, passe partout.
 - **Appui et relâchement sont distincts.** M4 → `Espace` ne « tape » pas Espace : il envoie
   `keydown` sur l'appui et `keyup` sur le relâchement. Maintenir M4 maintient la touche.
+- **Ce qui est enfoncé est toujours relâché.** L'action est figée à l'appui : couper le remap
+  ou changer d'assignation pendant qu'un bouton est tenu relâche bien ce qui a été envoyé, et
+  pas autre chose. Sans ça on laisse une touche coincée en position enfoncée.
 - **On ne s'enferme pas dehors.** Les clics qui atterrissent sur les fenêtres du programme
-  lui-même ne sont jamais avalés, et le raccourci global reste toujours disponible.
+  lui-même ne sont jamais avalés, le raccourci global reste toujours disponible, et l'icône
+  de notification est recréée si l'explorateur redémarre.
 
 ### Structure
 
 ```
 src/
-  Program.cs              point d'entrée, verrou d'instance unique
+  Program.cs              point d'entrée, instance unique, garde-fous d'exception
   Native/Win32.cs         toutes les déclarations P/Invoke, et elles seules
   Core/Remap.cs           le modèle : un bouton → une action
-  Core/Profile.cs         chargement / sauvegarde du JSON
-  Core/RemapEngine.cs     le hook, la décision d'avaler, l'état des touches enfoncées
-  Core/InputSender.cs     l'injection SendInput
+  Core/Profile.cs         chargement / sauvegarde atomique du JSON
+  Core/RemapEngine.cs     le hook, la décision d'avaler, le chien de garde
+  Core/InputSender.cs     construction des structures INPUT (sans effet de bord)
+  Core/InputInjector.cs   la file et le thread qui appellent SendInput
   UI/MainForm.cs          la fenêtre principale + icône de notification
   UI/CaptureDialog.cs     la boîte "appuie sur une touche"
+
+tests/MouseRemapper.Tests/
+  RemapEngineTests.cs     la logique de décision, sans installer de vrai hook
+  ProfileTests.cs         persistance et remise d'aplomb des profils douteux
 ```
+
+### Tests
+
+```bash
+dotnet test tests/MouseRemapper.Tests/MouseRemapper.Tests.csproj
+```
+
+Les tests appellent la décision du hook avec la structure que Windows lui passerait, et
+remplacent l'injection par une capture — la suite vérifie donc les vraies entrées produites
+sans bombarder la machine de clics.
 
 ## Limites connues
 
@@ -80,7 +137,8 @@ src/
 - **Boutons au-delà de M5.** Windows ne connaît que cinq boutons de souris standard. Les
   boutons supplémentaires des souris gaming passent par le pilote du constructeur et ne sont
   pas visibles ici.
-- **La molette n'est pas remappable** pour l'instant.
+- **La rotation de la molette n'est pas remappable** pour l'instant. Le *clic* molette
+  (M3), lui, se remappe dans les deux sens comme n'importe quel autre bouton.
 
 ## Compiler soi-même
 
@@ -93,7 +151,7 @@ dotnet run
 Pour produire le `.exe` autonome :
 
 ```bash
-dotnet publish -c Release -o publish
+dotnet publish MouseRemapper.csproj -c Release -o publish
 ```
 
 Le fichier se trouve dans `publish/MouseRemapper.exe`.
