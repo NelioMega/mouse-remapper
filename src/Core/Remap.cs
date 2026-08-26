@@ -1,5 +1,6 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Json.Serialization;
+using MouseRemapper.Native;
 
 namespace MouseRemapper.Core;
 
@@ -52,6 +53,18 @@ public sealed class Remap
 
     public Remap Clone() => (Remap)MemberwiseClone();
 
+    /// <summary>Recopie l'action d'un autre remap sans toucher au déclencheur.</summary>
+    public void CopyActionFrom(Remap other)
+    {
+        Kind = other.Kind;
+        KeyCode = other.KeyCode;
+        Ctrl = other.Ctrl;
+        Alt = other.Alt;
+        Shift = other.Shift;
+        Win = other.Win;
+        TargetButton = other.TargetButton;
+    }
+
     /// <summary>Libellé lisible pour l'UI, ex. "Ctrl + Shift + A".</summary>
     public string Describe()
     {
@@ -83,11 +96,13 @@ public sealed class Remap
 
 public static class Names
 {
+    public static readonly MouseButtonId[] AllButtons = Enum.GetValues<MouseButtonId>();
+
     public static string Button(MouseButtonId b) => b switch
     {
         MouseButtonId.Left => "M1 (clic gauche)",
         MouseButtonId.Right => "M2 (clic droit)",
-        MouseButtonId.Middle => "M3 (molette)",
+        MouseButtonId.Middle => "M3 (clic molette)",
         MouseButtonId.X1 => "M4 (pouce arrière)",
         MouseButtonId.X2 => "M5 (pouce avant)",
         _ => b.ToString()
@@ -95,27 +110,60 @@ public static class Names
 
     public static string ShortButton(MouseButtonId b) => "M" + (int)b;
 
-    /// <summary>Nom affichable d'un virtual-key code.</summary>
+    /// <summary>
+    /// Nom affichable d'un virtual-key code.
+    ///
+    /// Les cas particuliers d'abord (Windows nomme mal les touches d'édition), puis on
+    /// demande à Windows lui-même via GetKeyNameText : c'est le seul moyen d'afficher
+    /// « ^ » plutôt que « Oem4 » sur un clavier AZERTY, et d'être correct sur les
+    /// dispositions auxquelles on n'a pas pensé.
+    /// </summary>
     public static string Key(int vk)
     {
         var k = (Keys)vk;
-        return k switch
+
+        switch (k)
         {
-            >= Keys.D0 and <= Keys.D9 => ((char)('0' + (k - Keys.D0))).ToString(),
-            >= Keys.A and <= Keys.Z => k.ToString(),
-            Keys.Space => "Espace",
-            Keys.Return => "Entrée",
-            Keys.Escape => "Échap",
-            Keys.Back => "Retour arrière",
-            Keys.Tab => "Tab",
-            Keys.Left => "←",
-            Keys.Right => "→",
-            Keys.Up => "↑",
-            Keys.Down => "↓",
-            Keys.Prior => "Page préc.",
-            Keys.Next => "Page suiv.",
-            Keys.Oem3 => "²/&",
-            _ => k.ToString()
-        };
+            case Keys.Space: return "Espace";
+            case Keys.Return: return "Entrée";
+            case Keys.Escape: return "Échap";
+            case Keys.Back: return "Retour arrière";
+            case Keys.Tab: return "Tab";
+            case Keys.Left: return "←";
+            case Keys.Right: return "→";
+            case Keys.Up: return "↑";
+            case Keys.Down: return "↓";
+            case Keys.Prior: return "Page préc.";
+            case Keys.Next: return "Page suiv.";
+            case Keys.Home: return "Origine";
+            case Keys.End: return "Fin";
+            case Keys.Insert: return "Inser";
+            case Keys.Delete: return "Suppr";
+            case Keys.Apps: return "Menu contextuel";
+            case Keys.LWin:
+            case Keys.RWin: return "Win";
+        }
+
+        if (k is >= Keys.D0 and <= Keys.D9) return ((char)('0' + (k - Keys.D0))).ToString();
+        if (k is >= Keys.A and <= Keys.Z) return k.ToString();
+        if (k is >= Keys.F1 and <= Keys.F24) return k.ToString();
+        if (k is >= Keys.NumPad0 and <= Keys.NumPad9) return "Pavé " + (k - Keys.NumPad0);
+
+        var fromWindows = FromLayout(vk);
+        return string.IsNullOrWhiteSpace(fromWindows) ? k.ToString() : fromWindows;
+    }
+
+    private static string? FromLayout(int vk)
+    {
+        var scan = Win32.MapVirtualKey((uint)vk, Win32.MAPVK_VK_TO_VSC_EX);
+        if (scan == 0) return null;
+
+        // GetKeyNameText attend un lParam façon WM_KEYDOWN : scancode en bits 16-23,
+        // bit 24 pour les touches étendues.
+        var lParam = (int)((scan & 0xFF) << 16);
+        if ((scan >> 8) == 0xE0) lParam |= 1 << 24;
+
+        var buffer = new StringBuilder(64);
+        return Win32.GetKeyNameText(lParam, buffer, buffer.Capacity) > 0 ? buffer.ToString() : null;
     }
 }

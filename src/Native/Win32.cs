@@ -1,4 +1,5 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
+using System.Text;
 
 namespace MouseRemapper.Native;
 
@@ -10,6 +11,7 @@ internal static class Win32
     // ---- Hooks bas niveau ---------------------------------------------------
     public const int WH_MOUSE_LL = 14;
 
+    public const int WM_MOUSEMOVE = 0x0200;
     public const int WM_LBUTTONDOWN = 0x0201;
     public const int WM_LBUTTONUP = 0x0202;
     public const int WM_RBUTTONDOWN = 0x0204;
@@ -56,6 +58,27 @@ internal static class Win32
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern IntPtr GetModuleHandle(string? lpModuleName);
+
+    // ---- Hook clavier (panneau Diagnostic uniquement) -----------------------
+    public const int WH_KEYBOARD_LL = 13;
+
+    public const int WM_KEYDOWN = 0x0100;
+    public const int WM_KEYUP = 0x0101;
+    public const int WM_SYSKEYDOWN = 0x0104;
+    public const int WM_SYSKEYUP = 0x0105;
+
+    /// <summary>Bit posé par Windows sur une frappe fabriquée par SendInput.</summary>
+    public const uint LLKHF_INJECTED = 0x00000010;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct KBDLLHOOKSTRUCT
+    {
+        public uint vkCode;
+        public uint scanCode;
+        public uint flags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
 
     // ---- Injection d'entrées ------------------------------------------------
     public const int INPUT_MOUSE = 0;
@@ -132,12 +155,34 @@ internal static class Win32
     [DllImport("user32.dll")]
     public static extern uint MapVirtualKey(uint uCode, uint uMapType);
 
+    /// <summary>Nom localisé d'une touche, tel que Windows l'affiche (clavier AZERTY compris).</summary>
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetKeyNameText(int lParam, StringBuilder lpString, int cchSize);
+
     // ---- Fenêtres (pour laisser passer les clics sur notre propre UI) -------
     [DllImport("user32.dll")]
     public static extern IntPtr WindowFromPoint(POINT p);
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetCursorPos(out POINT lpPoint);
+
+    // ---- Messages système ---------------------------------------------------
+    public const int WM_QUERYENDSESSION = 0x0011;
+    public const int WM_ENDSESSION = 0x0016;
+    public const int WM_CLOSE = 0x0010;
+
+    public static readonly IntPtr HWND_BROADCAST = new(0xFFFF);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern uint RegisterWindowMessage(string lpString);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     // ---- Raccourci global (kill-switch) ------------------------------------
     public const int WM_HOTKEY = 0x0312;
