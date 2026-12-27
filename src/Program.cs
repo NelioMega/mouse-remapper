@@ -1,3 +1,4 @@
+using MouseRemapper.Core;
 using MouseRemapper.UI;
 
 namespace MouseRemapper;
@@ -11,7 +12,8 @@ internal static class Program
         using var single = new Mutex(true, @"Local\MouseRemapper.SingleInstance", out var isFirst);
         if (!isFirst)
         {
-            MessageBox.Show("Mouse Remapper tourne déjà (regarde dans la zone de notification).",
+            MessageBox.Show(L.T("Mouse Remapper is already running (look in the tray).",
+                    "Mouse Remapper tourne déjà (regarde dans la zone de notification)."),
                 "Mouse Remapper", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }

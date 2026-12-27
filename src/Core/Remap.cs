@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Json.Serialization;
 
 namespace MouseRemapper.Core;
@@ -58,13 +58,13 @@ public sealed class Remap
         switch (Kind)
         {
             case ActionKind.Passthrough:
-                return "— (comportement d'origine)";
+                return L.T("— (default behavior)", "— (comportement d'origine)");
 
             case ActionKind.Block:
-                return "Désactivé (bouton avalé)";
+                return L.T("Disabled (button blocked)", "Désactivé (bouton avalé)");
 
             case ActionKind.MouseButton:
-                return "Souris : " + Names.Button(TargetButton);
+                return L.T("Mouse: ", "Souris : ") + Names.Button(TargetButton);
 
             case ActionKind.Key:
                 var sb = new StringBuilder();
@@ -85,11 +85,11 @@ public static class Names
 {
     public static string Button(MouseButtonId b) => b switch
     {
-        MouseButtonId.Left => "M1 (clic gauche)",
-        MouseButtonId.Right => "M2 (clic droit)",
-        MouseButtonId.Middle => "M3 (molette)",
-        MouseButtonId.X1 => "M4 (pouce arrière)",
-        MouseButtonId.X2 => "M5 (pouce avant)",
+        MouseButtonId.Left => L.T("M1 (left click)", "M1 (clic gauche)"),
+        MouseButtonId.Right => L.T("M2 (right click)", "M2 (clic droit)"),
+        MouseButtonId.Middle => L.T("M3 (wheel)", "M3 (molette)"),
+        MouseButtonId.X1 => L.T("M4 (back thumb)", "M4 (pouce arrière)"),
+        MouseButtonId.X2 => L.T("M5 (front thumb)", "M5 (pouce avant)"),
         _ => b.ToString()
     };
 
@@ -103,17 +103,17 @@ public static class Names
         {
             >= Keys.D0 and <= Keys.D9 => ((char)('0' + (k - Keys.D0))).ToString(),
             >= Keys.A and <= Keys.Z => k.ToString(),
-            Keys.Space => "Espace",
-            Keys.Return => "Entrée",
-            Keys.Escape => "Échap",
-            Keys.Back => "Retour arrière",
+            Keys.Space => L.T("Space", "Espace"),
+            Keys.Return => L.T("Enter", "Entrée"),
+            Keys.Escape => L.T("Esc", "Échap"),
+            Keys.Back => L.T("Backspace", "Retour arrière"),
             Keys.Tab => "Tab",
             Keys.Left => "←",
             Keys.Right => "→",
             Keys.Up => "↑",
             Keys.Down => "↓",
-            Keys.Prior => "Page préc.",
-            Keys.Next => "Page suiv.",
+            Keys.Prior => L.T("Page Up", "Page préc."),
+            Keys.Next => L.T("Page Down", "Page suiv."),
             Keys.Oem3 => "²/&",
             _ => k.ToString()
         };

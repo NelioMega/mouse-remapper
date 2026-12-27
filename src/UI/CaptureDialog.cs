@@ -1,4 +1,4 @@
-﻿using MouseRemapper.Core;
+using MouseRemapper.Core;
 
 namespace MouseRemapper.UI;
 
@@ -19,7 +19,7 @@ public sealed class CaptureDialog : Form
     {
         _result = current.Clone();
 
-        Text = "Assigner " + Names.ShortButton(trigger);
+        Text = L.T("Assign ", "Assigner ") + Names.ShortButton(trigger);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
@@ -29,7 +29,7 @@ public sealed class CaptureDialog : Form
 
         var title = new Label
         {
-            Text = "Appuie sur la touche à envoyer quand tu presses " + Names.Button(trigger) + ".",
+            Text = L.T("Press the key to send when you press ", "Appuie sur la touche à envoyer quand tu presses ") + Names.Button(trigger) + ".",
             Location = new Point(16, 16),
             Size = new Size(400, 36),
             AutoSize = false
@@ -37,7 +37,7 @@ public sealed class CaptureDialog : Form
 
         _preview = new Label
         {
-            Text = current.IsActive ? current.Describe() : "En attente…",
+            Text = current.IsActive ? current.Describe() : L.T("Waiting…", "En attente…"),
             Location = new Point(16, 58),
             Size = new Size(400, 40),
             TextAlign = ContentAlignment.MiddleCenter,
@@ -56,7 +56,7 @@ public sealed class CaptureDialog : Form
         };
         var mouseHint = new Label
         {
-            Text = "…ou clique ICI avec le bouton de souris à envoyer",
+            Text = L.T("…or click HERE with the mouse button to send", "…ou clique ICI avec le bouton de souris à envoyer"),
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleCenter,
             ForeColor = SystemColors.GrayText
@@ -67,7 +67,7 @@ public sealed class CaptureDialog : Form
 
         _ok = new Button
         {
-            Text = "Valider",
+            Text = L.T("OK", "Valider"),
             Location = new Point(232, 180),
             Size = new Size(90, 32),
             DialogResult = DialogResult.OK,
@@ -76,7 +76,7 @@ public sealed class CaptureDialog : Form
 
         var block = new Button
         {
-            Text = "Bloquer le bouton",
+            Text = L.T("Block the button", "Bloquer le bouton"),
             Location = new Point(16, 180),
             Size = new Size(140, 32)
         };
@@ -89,7 +89,7 @@ public sealed class CaptureDialog : Form
 
         var cancel = new Button
         {
-            Text = "Annuler",
+            Text = L.T("Cancel", "Annuler"),
             Location = new Point(328, 180),
             Size = new Size(90, 32),
             DialogResult = DialogResult.Cancel
