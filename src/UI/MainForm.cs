@@ -27,7 +27,7 @@ public sealed class MainForm : Form
 
         _masterToggle = new CheckBox
         {
-            Text = "Remap actif",
+            Text = L.T("Remapping on", "Remap actif"),
             Location = new Point(16, 14),
             AutoSize = true,
             Checked = _profile.EnabledOnStart,
@@ -60,8 +60,8 @@ public sealed class MainForm : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 60));
 
-        table.Controls.Add(HeaderCell("Bouton"), 0, 0);
-        table.Controls.Add(HeaderCell("Envoie"), 1, 0);
+        table.Controls.Add(HeaderCell(L.T("Button", "Bouton")), 0, 0);
+        table.Controls.Add(HeaderCell(L.T("Sends", "Envoie")), 1, 0);
         table.Controls.Add(HeaderCell(""), 2, 0);
         table.Controls.Add(HeaderCell(""), 3, 0);
 
@@ -87,7 +87,7 @@ public sealed class MainForm : Form
             _valueLabels[captured] = value;
             table.Controls.Add(value, 1, row);
 
-            var assign = new Button { Text = "Assigner…", Dock = DockStyle.Fill, Margin = new Padding(3, 6, 3, 6) };
+            var assign = new Button { Text = L.T("Assign…", "Assigner…"), Dock = DockStyle.Fill, Margin = new Padding(3, 6, 3, 6) };
             assign.Click += (_, _) => Assign(captured);
             table.Controls.Add(assign, 2, row);
 
@@ -107,8 +107,10 @@ public sealed class MainForm : Form
 
         var help = new Label
         {
-            Text = "Raccourci de secours : Ctrl + Alt + Shift + P coupe/rallume le remap depuis n'importe où.\n"
-                 + "Fermer la fenêtre réduit dans la zone de notification — clic droit sur l'icône pour quitter.",
+            Text = L.T("Emergency shortcut: Ctrl + Alt + Shift + P turns remapping off or on from anywhere.\n"
+                 + "Closing the window keeps it in the tray. Right-click the icon to quit.",
+                   "Raccourci de secours : Ctrl + Alt + Shift + P coupe/rallume le remap depuis n'importe où.\n"
+                 + "Fermer la fenêtre réduit dans la zone de notification — clic droit sur l'icône pour quitter."),
             Location = new Point(16, 320),
             Size = new Size(588, 44),
             ForeColor = SystemColors.GrayText
@@ -116,7 +118,7 @@ public sealed class MainForm : Form
 
         var openFolder = new LinkLabel
         {
-            Text = "Ouvrir le dossier du profil",
+            Text = L.T("Open the profile folder", "Ouvrir le dossier du profil"),
             Location = new Point(16, 366),
             AutoSize = true
         };
@@ -136,10 +138,10 @@ public sealed class MainForm : Form
             Visible = true
         };
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Ouvrir", null, (_, _) => RestoreWindow());
-        menu.Items.Add("Activer / désactiver", null, (_, _) => _masterToggle.Checked = !_masterToggle.Checked);
+        menu.Items.Add(L.T("Open", "Ouvrir"), null, (_, _) => RestoreWindow());
+        menu.Items.Add(L.T("Turn on / off", "Activer / désactiver"), null, (_, _) => _masterToggle.Checked = !_masterToggle.Checked);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Quitter", null, (_, _) => { _reallyExit = true; Close(); });
+        menu.Items.Add(L.T("Quit", "Quitter"), null, (_, _) => { _reallyExit = true; Close(); });
         _tray.ContextMenuStrip = menu;
         _tray.DoubleClick += (_, _) => RestoreWindow();
 
@@ -187,7 +189,7 @@ public sealed class MainForm : Form
         {
             _masterToggle.Checked = !_masterToggle.Checked;
             _tray.ShowBalloonTip(1500, "Mouse Remapper",
-                _masterToggle.Checked ? "Remap réactivé." : "Remap coupé.", ToolTipIcon.Info);
+                _masterToggle.Checked ? L.T("Remapping back on.", "Remap réactivé.") : L.T("Remapping off.", "Remap coupé."), ToolTipIcon.Info);
             return;
         }
         base.WndProc(ref m);
@@ -262,17 +264,17 @@ public sealed class MainForm : Form
     {
         if (!_engine.IsRunning)
         {
-            _status.Text = "hook non installé";
+            _status.Text = L.T("hook not installed", "hook non installé");
             _status.ForeColor = Color.Firebrick;
         }
         else if (_engine.Enabled)
         {
-            _status.Text = "à l'écoute de la souris";
+            _status.Text = L.T("listening to the mouse", "à l'écoute de la souris");
             _status.ForeColor = Color.SeaGreen;
         }
         else
         {
-            _status.Text = "en pause";
+            _status.Text = L.T("paused", "en pause");
             _status.ForeColor = SystemColors.GrayText;
         }
 

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using MouseRemapper.Native;
 
@@ -71,7 +71,7 @@ public sealed class RemapEngine : IDisposable
         if (_hookHandle == IntPtr.Zero)
         {
             throw new InvalidOperationException(
-                "Impossible d'installer le hook souris (erreur " + Marshal.GetLastWin32Error() + ").");
+                L.T("Could not install the mouse hook (error ", "Impossible d'installer le hook souris (erreur ") + Marshal.GetLastWin32Error() + ").");
         }
     }
 
